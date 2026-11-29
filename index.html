@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kalori">
+<meta name="theme-color" content="#ffffff">
+<title>Kalori Takip</title>
+<style>
+:root { --bg:#f6f6f4; --card:#fff; --fg:#1d1d1f; --muted:#6e6e73; --line:#e3e3e0; --acc:#2f7d4f; --acc2:#e8f3ec; --err:#b3261e; --warn:#8a5a00; }
+@media (prefers-color-scheme: dark) { :root { --bg:#111; --card:#1c1c1e; --fg:#f2f2f2; --muted:#9a9aa0; --line:#2c2c2e; --acc:#5cc287; --acc2:#1f3328; --err:#ff8a80; --warn:#e0b050; } }
+* { box-sizing:border-box; }
+html, body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+main { max-width:560px; margin:0 auto; padding:calc(12px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); }
+h1 { font-size:1.15rem; margin:0; }
+.top { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+.daynav { display:flex; align-items:center; gap:4px; }
+.daynav button { border:0; background:var(--card); color:var(--fg); border-radius:10px; width:38px; height:34px; font-size:1.1rem; }
+.daynav span { min-width:120px; text-align:center; font-size:.92rem; color:var(--muted); }
+.card { background:var(--card); border-radius:14px; padding:14px; margin-bottom:12px; }
+.totals { display:flex; justify-content:space-around; text-align:center; }
+.totals b { display:block; font-size:1.7rem; font-weight:650; }
+.totals small { color:var(--muted); }
+textarea { width:100%; min-height:72px; border:1px solid var(--line); border-radius:12px; padding:10px; font:inherit; background:var(--bg); color:var(--fg); resize:vertical; }
+button.main { width:100%; margin-top:8px; border:0; border-radius:12px; padding:12px; font:inherit; font-weight:600; background:var(--acc); color:#fff; }
+button.small { border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:10px; padding:7px 12px; font:inherit; font-size:.9rem; }
+.hint { color:var(--muted); font-size:.85rem; margin:6px 0 0; }
+.msg { font-size:.9rem; margin-top:8px; }
+.msg.err { color:var(--err); }
+.entry { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--line); }
+.entry:first-child { border-top:0; }
+.entry .what { flex:1; min-width:0; }
+.entry .what div:first-child { font-weight:550; }
+.entry .what div + div { color:var(--muted); font-size:.85rem; }
+.entry .num { text-align:right; font-size:.9rem; white-space:nowrap; }
+.entry .num small { color:var(--muted); }
+.entry button { border:0; background:transparent; color:var(--muted); font-size:1.2rem; padding:4px 6px; }
+.approx { color:var(--warn); }
+.chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chips button { border:1px solid var(--line); background:var(--acc2); color:var(--fg); border-radius:999px; padding:6px 12px; font:inherit; font-size:.88rem; }
+h2 { font-size:.95rem; margin:0 0 8px; color:var(--muted); font-weight:600; }
+.empty { color:var(--muted); font-size:.9rem; }
+.hist { display:flex; justify-content:space-between; padding:7px 0; border-top:1px solid var(--line); font-size:.92rem; }
+.hist:first-child { border-top:0; }
+.hist span:last-child { color:var(--muted); }
+form label { display:block; font-size:.85rem; color:var(--muted); margin-top:8px; }
+form input, form select { width:100%; border:1px solid var(--line); border-radius:10px; padding:9px; font:inherit; background:var(--bg); color:var(--fg); }
+.row2 { display:flex; gap:8px; }
+.row2 > * { flex:1; }
+.seg { display:flex; gap:6px; margin-top:8px; }
+.seg button { flex:1; border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:10px; padding:8px; font:inherit; font-size:.88rem; }
+.seg button[aria-pressed="true"] { background:var(--acc); color:#fff; border-color:var(--acc); }
+.tools { display:flex; flex-wrap:wrap; gap:8px; }
+.ver { text-align:center; color:var(--muted); font-size:.72rem; opacity:.7; margin-top:14px; }
+[hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Kalori Takip</h1>
+    <div class="daynav">
+      <button type="button" id="prev" aria-label="Önceki gün">‹</button>
+      <span id="dayLabel">Bugün</span>
+      <button type="button" id="next" aria-label="Sonraki gün">›</button>
+    </div>
+  </div>
+
+  <section class="card totals" aria-live="polite">
+    <div><b id="totK">0</b><small>kcal</small></div>
+    <div><b id="totP">0</b><small>g protein</small></div>
+  </section>
+
+  <section class="card">
+    <textarea id="q" placeholder="Ne yediniz? Örn: 2 yumurta, 1 dilim ekmek, 3 yemek kaşığı pilav" aria-label="Yediğiniz"></textarea>
+    <button class="main" id="add" type="button">Ekle</button>
+    <div class="msg" id="msg"></div>
+
+    <form id="newFood" hidden>
+      <p class="msg" id="nfTitle"></p>
+      <label>Yemeğin adı<input id="nfName" required></label>
+      <div class="row2">
+        <label>Ölçü
+          <select id="nfUnit">
+            <option value="paket">paket</option><option value="adet">adet</option><option value="porsiyon">porsiyon</option>
+            <option value="dilim">dilim</option><option value="kase">kase</option><option value="bardak">bardak</option>
+            <option value="kutu">kutu</option><option value="sise">şişe</option><option value="g">gram</option>
+          </select>
+        </label>
+        <label>1 ölçü kaç gram? <span style="opacity:.7">(bilmiyorsanız boş)</span><input id="nfGram" inputmode="decimal"></label>
+      </div>
+      <div class="seg" id="nfBasis">
+        <button type="button" data-b="unit" aria-pressed="true">Değerler 1 ölçü için</button>
+        <button type="button" data-b="100" aria-pressed="false">Değerler 100 g için</button>
+      </div>
+      <div class="row2">
+        <label>Kalori (kcal)<input id="nfK" inputmode="decimal" required></label>
+        <label>Protein (g)<input id="nfP" inputmode="decimal" required></label>
+      </div>
+      <p class="hint">Paketli üründe değerler ambalajın arkasında yazar. Bir kez girmeniz yeter, sonra adıyla yazabilirsiniz.</p>
+      <div class="row2" style="margin-top:8px">
+        <button class="small" type="button" id="nfCancel">Vazgeç</button>
+        <button class="small" type="submit" style="background:var(--acc);color:#fff;border-color:var(--acc)">Kaydet ve ekle</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 id="listTitle">Bugün yedikleriniz</h2>
+    <div id="list"></div>
+  </section>
+
+  <section class="card" id="favBox" hidden>
+    <h2>Sık yedikleriniz <span style="font-weight:400">(dokununca eklenir)</span></h2>
+    <div class="chips" id="favs"></div>
+  </section>
+
+  <section class="card">
+    <h2>Son günler</h2>
+    <div id="hist"></div>
+  </section>
+
+  <section class="card">
+    <h2>Diğer</h2>
+    <div class="tools">
+      <button class="small" type="button" id="myFoodsBtn">Kendi yemeklerim</button>
+      <button class="small" type="button" id="backup">Yedek al</button>
+      <button class="small" type="button" id="restoreBtn">Yedeği geri yükle</button>
+      <input type="file" id="restore" accept=".json,application/json,text/plain" hidden>
+    </div>
+    <div id="myFoods" hidden style="margin-top:10px"></div>
+    <div class="msg" id="toolMsg"></div>
+  </section>
+  <p class="ver" id="ver">Sürüm 1</p>
+</main>
+
+<script src="yemekler.js"></script>
+<script>
+(function () {
+  "use strict";
+  var VERSION = "Sürüm 1";
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Ana ekrandan açılan sayfa eski haliyle kalabiliyor: açılınca sunucudaki sürüme bak, yeniyse yenile.
+  function checkUpdate() {
+    fetch("index.html?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
+      var m = t.match(/var VERSION = "([^"]+)"/);
+      if (m && m[1] !== VERSION) location.replace(location.pathname + "?v=" + Date.now());
+    }).catch(function () {});
+  }
+  checkUpdate();
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { checkUpdate(); if (dayKey === todayKey) { todayKey = keyOf(new Date()); dayKey = todayKey; render(); } } });
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+
+  // ---------- Kayıt (sadece bu telefonda) ----------
+  var KEY = "kalori-takip-v1";
+  var db = { days: {}, custom: [] };
+  try { var raw = localStorage.getItem(KEY); if (raw) { var o = JSON.parse(raw); if (o && o.days) db = o; if (!db.custom) db.custom = []; } } catch (e) {}
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { return false; } }
+
+  // ---------- Yazı düzenleme ----------
+  function low(s) { return String(s).replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase(); }
+  function fmt(n, d) { return Number(n).toLocaleString("tr-TR", { maximumFractionDigits: d || 0 }); }
+
+  // ---------- Ölçüler ----------
+  var UNIT_NAME = { g: "g", ml: "ml", adet: "adet", dilim: "dilim", yk: "yemek kaşığı", tk: "tatlı kaşığı", ck: "çay kaşığı",
+    sb: "su bardağı", cb: "çay bardağı", bardak: "bardak", kase: "kase", tabak: "tabak", porsiyon: "porsiyon", kepce: "kepçe",
+    avuc: "avuç", paket: "paket", kutu: "kutu", sise: "şişe", kupa: "kupa", fincan: "fincan", kadeh: "kadeh", top: "top",
+    kup: "küp", olcek: "ölçek", kare: "kare", sis: "şiş", salkim: "salkım", kibrit: "kibrit kutusu" };
+  // Ölçü belli değilse kullanılan tahmini gramlar (≈ işaretiyle gösterilir)
+  var GENERIC = { yk: 15, tk: 7, ck: 4, sb: 200, cb: 100, bardak: 200, kase: 200, tabak: 300, porsiyon: 200, kepce: 120,
+    avuc: 30, dilim: 30, adet: 100, kupa: 250, fincan: 70, kadeh: 150, kutu: 330, sise: 500, paket: 100, top: 50, kare: 6, olcek: 30 };
+  // İki kelimeli ölçüler önce aranır ("çay kaşığı" → çay değil ölçü)
+  var UNIT2 = { "yemek kaşığı": "yk", "yemek kaşık": "yk", "tatlı kaşığı": "tk", "tatlı kaşık": "tk", "çay kaşığı": "ck", "çay kaşık": "ck",
+    "su bardağı": "sb", "su bardak": "sb", "çay bardağı": "cb", "çay bardak": "cb", "kibrit kutusu": "kibrit", "kibrit kutusunun": "kibrit" };
+  var UNIT1 = { yk: "yk", kaşık: "yk", kaşığı: "yk", tk: "tk", ck: "ck", sb: "sb", bardak: "bardak", bardağı: "bardak",
+    kase: "kase", kasesi: "kase", kâse: "kase", tabak: "tabak", tabağı: "tabak", porsiyon: "porsiyon", porsiyonu: "porsiyon", servis: "porsiyon",
+    kepçe: "kepce", kepçesi: "kepce", avuç: "avuc", avucu: "avuc", adet: "adet", tane: "adet", tanesi: "adet", parça: "adet", parçası: "adet",
+    dilim: "dilim", dilimi: "dilim", paket: "paket", paketi: "paket", poşet: "paket", kutu: "kutu", kutusu: "kutu", şişe: "sise", şişesi: "sise",
+    kupa: "kupa", fincan: "fincan", kadeh: "kadeh", top: "top", topu: "top", küp: "kup", ölçek: "olcek", ölçeği: "olcek", scoop: "olcek",
+    kare: "kare", karesi: "kare", şiş: "sis", şişi: "sis", salkım: "salkim", g: "g", gr: "g", gram: "g", gramı: "g",
+    kg: "kg", kilo: "kg", ml: "ml", l: "lt", lt: "lt", litre: "lt" };
+  var NUMW = { bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10 };
+  var IGNORE = { yedim: 1, içtim: 1, yedik: 1, kadar: 1, biraz: 1, tam: 1, de: 1, da: 1, ile: 1, ve: 1, az: 1 };
+
+  // ---------- Yemek listesi ----------
+  function parseUnits(s) {
+    var u = {}, order = [];
+    String(s || "").split(",").forEach(function (p) { var i = p.indexOf("="); if (i > 0) { var k = p.slice(0, i).trim(); u[k] = parseFloat(p.slice(i + 1)); order.push(k); } });
+    return { u: u, def: order[0] || "g" };
+  }
+  var FOODS = (window.YEMEKLER || []).map(function (line) {
+    var f = line.split(";"), un = parseUnits(f[3]);
+    return { names: f[0].split("|").map(low), k: parseFloat(f[1]), p: parseFloat(f[2]), u: un.u, def: un.def };
+  });
+  function customFoods() {
+    return db.custom.map(function (c) {
+      var f = customFood(c), full = low(c.name), partial = {};
+      // "Ülker Çokoprens" → "çokoprens" yazmak da yetsin (4 harften uzun kelimeler)
+      full.split(/\s+/).forEach(function (w) { if (w.length >= 4 && w !== full) { partial[w] = 1; f.names.push(w); } });
+      f.partial = partial;
+      return f;
+    });
+  }
+  function customFood(c) {
+    var g = c.g > 0 ? c.g : 0, u = {};
+    if (c.unit === "g") return { names: [low(c.name)], k: c.k, p: c.p, u: { g: 1 }, def: "g", custom: true };
+    // 1 ölçünün gramı bilinmiyorsa iç hesapta 100 g sayılır (sadece o ölçüyle kullanılabilir)
+    u[c.unit] = g || 100;
+    var k100 = c.basis === "100" ? c.k : c.k / (g || 100) * 100, p100 = c.basis === "100" ? c.p : c.p / (g || 100) * 100;
+    return { names: [low(c.name)], k: k100, p: p100, u: u, def: c.unit, custom: true, noGram: !g };
+  }
+  // Türkçe ekleri tolere eden arama: "ekmek" → "ekmeğin", "pilav" → "pilavın", "kebap" → "kebabı"
+  var reCache = {};
+  function aliasRe(a) {
+    if (reCache[a]) return reCache[a];
+    var words = a.split(/\s+/).map(function (w) {
+      var e = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), last = w.slice(-1), head = e.slice(0, -1);
+      var tail = { k: "[kğ]", ç: "[çc]", p: "[pb]", t: "[td]" }[last] || e.slice(-1);
+      return head + tail + "[a-zçğıöşüâ]*";
+    });
+    return (reCache[a] = new RegExp("(^|\\s)(" + words.join("\\s+") + ")(?=\\s|$)"));
+  }
+  function findFood(name, list) {
+    var best = null;
+    list.forEach(function (f) {
+      f.names.forEach(function (a) {
+        var m = aliasRe(a).exec(name);
+        if (!m) return;
+        // Kendi eklenen yemek öncelikli; adının tek bir kelimesiyle yazılırsa ("çokoprens") listedeki aynı adlı yemek önde
+        var score = f.partial && f.partial[a] ? a.length - 0.5 : a.length + (f.custom ? 1000 : 0);
+        if (!best || score > best.score) best = { f: f, score: score, start: m.index + m[1].length, len: m[2].length, alias: a };
+      });
+    });
+    return best;
+  }
+
+  // ---------- Yazıyı çözme ----------
+  // "2 yumurta, 1 dilim ekmek ve yarım kase çorba" → kalemler
+  function parseText(text) {
+    var t = low(text).replace(/['’`]/g, "").replace(/½/g, " 0.5 ").replace(/¼/g, " 0.25 ")
+      .replace(/(\d),(\d)/g, "$1.$2")
+      // "yarım ekmek döner" tek bir yemektir (yarım ekmeğin içinde döner), ekmeğin yarısı değil
+      .replace(/(?:yarım|çeyrek) ekmek (tavuk döner|döner|köfte|kokoreç|balık|tavuk)/g, "ekmek arası $1")
+      .replace(/(\d)\s*(g|gr|gram|kg|ml|lt|l)(?=\s|$|,)/g, "$1 $2");
+    return t.split(/\n|,|;|\+|\s+ve\s+|\s+ile\s+/).map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+  function parseItem(s) {
+    var toks = s.split(/\s+/), qty = null, mult = 1, unit = null, rest = [];
+    for (var i = 0; i < toks.length; i++) {
+      var w = toks[i], two = w + " " + (toks[i + 1] || "");
+      if (UNIT2[two]) { unit = UNIT2[two]; i++; continue; }
+      if (/^\d+(\.\d+)?$/.test(w)) { qty = parseFloat(w); continue; }
+      if (/^\d+\/\d+$/.test(w)) { var fr = w.split("/"); var v = +fr[0] / +fr[1]; qty = qty !== null && qty >= 1 ? qty + v : v; continue; }
+      if (NUMW[w] !== undefined) { qty = qty !== null && qty < 1 ? qty + NUMW[w] : NUMW[w]; continue; }
+      if (w === "buçuk") { qty = (qty !== null ? qty : 1) + 0.5; continue; }
+      if (w === "yarım") { qty = (qty !== null ? qty : 0) + 0.5; continue; }
+      if (w === "çeyrek") { qty = (qty !== null ? qty : 0) + 0.25; continue; }
+      if (/^yarı(sı|sını|sın)?$/.test(w)) { mult *= 0.5; continue; }
+      if (/^çeyre(ği|ğini)$/.test(w)) { mult *= 0.25; continue; }
+      if (/^tamamı(nı)?$/.test(w)) continue;
+      if (UNIT1[w] && !(w === "top" && rest.length === 0 && i === toks.length - 1)) { unit = UNIT1[w]; continue; }
+      if (IGNORE[w]) continue;
+      rest.push(w);
+    }
+    return { qty: qty, mult: mult, unit: unit, name: rest.join(" ") };
+  }
+  // Bir kalemi yemek(ler)e çevir. "ekmek peynir" gibi virgülsüz iki yemek de ayrılır.
+  function resolveItem(raw) {
+    var it = parseItem(raw), list = customFoods().concat(FOODS), out = [], name = " " + it.name + " ";
+    var first = true, guard = 0;
+    while (guard++ < 4) {
+      var m = findFood(name.trim(), list);
+      if (!m) break;
+      var trimmed = name.trim();
+      name = " " + trimmed.slice(0, m.start) + " " + trimmed.slice(m.start + m.len) + " ";
+      out.push(calc(m.f, first ? it.qty : null, first ? it.unit : null, first ? it.mult : 1, raw));
+      first = false;
+    }
+    if (!out.length) return { unknown: it.name || raw, raw: raw };
+    return { items: out };
+  }
+  function calc(f, qty, unit, mult, raw) {
+    var q = qty === null ? 1 : qty, approx = false, grams;
+    // Ölçü yazılmadıysa ve sayı büyükse gram kabul et ("150 tavuk göğsü"), adetle sayılan şeyler hariç
+    if (!unit && qty !== null && qty >= 20 && !f.u.adet) unit = "g";
+    // "yarım ekmek", "çeyrek ekmek": kesir ve ölçü yoksa bütün tane (somun) kastedilir
+    if (!unit && qty !== null && qty < 1 && f.u.adet) unit = "adet";
+    var u = unit || f.def;
+    if (u === "kg") { grams = q * 1000; u = "g"; q = q * 1000; }
+    else if (u === "lt") { grams = q * 1000; u = "ml"; q = q * 1000; }
+    else if (u === "g" || u === "ml") grams = q;
+    else if (f.u[u] !== undefined) grams = q * f.u[u];
+    else { grams = q * (GENERIC[u] || 100); approx = true; }
+    if ((u === "g" || u === "ml") && f.noGram) approx = true;
+    grams *= mult; q *= mult;
+    return { t: raw, n: f.names[0], q: Math.round(q * 100) / 100, u: u, k: Math.round(f.k * grams / 100), p: Math.round(f.p * grams / 10) / 10, x: approx ? 1 : 0 };
+  }
+
+  // ---------- Günler ----------
+  function keyOf(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function dateOf(k) { var p = k.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  var todayKey = keyOf(new Date()), dayKey = todayKey;
+  var MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+  var DAYS = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+  function dayName(k) {
+    if (k === todayKey) return "Bugün";
+    var y = new Date(dateOf(todayKey)); y.setDate(y.getDate() - 1);
+    if (k === keyOf(y)) return "Dün";
+    var d = dateOf(k); return d.getDate() + " " + MONTHS[d.getMonth()] + " " + DAYS[d.getDay()];
+  }
+  function shift(n) { var d = dateOf(dayKey); d.setDate(d.getDate() + n); var k = keyOf(d); if (k > todayKey) return; dayKey = k; render(); }
+  $("prev").addEventListener("click", function () { shift(-1); });
+  $("next").addEventListener("click", function () { shift(1); });
+
+  function sum(arr) { var k = 0, p = 0; (arr || []).forEach(function (e) { k += e.k; p += e.p; }); return { k: k, p: Math.round(p * 10) / 10 }; }
+  function amountText(e) {
+    var q = e.q, u = UNIT_NAME[e.u] || e.u;
+    var qs = q === 0.5 ? "yarım" : q === 0.25 ? "çeyrek" : (q % 1 === 0.5 && q > 1) ? fmt(Math.floor(q)) + " buçuk" : fmt(q, 2);
+    return qs + " " + u;
+  }
+
+  // ---------- Ekrana çizme (değerler hep metin olarak eklenir) ----------
+  function el(tag, cls, text) { var x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; }
+  function render() {
+    $("dayLabel").textContent = dayName(dayKey);
+    $("next").disabled = dayKey >= todayKey;
+    $("listTitle").textContent = dayKey === todayKey ? "Bugün yedikleriniz" : dayName(dayKey) + " yedikleriniz";
+    var arr = db.days[dayKey] || [], s = sum(arr);
+    $("totK").textContent = fmt(s.k); $("totP").textContent = fmt(s.p, 1);
+    var list = $("list"); list.textContent = "";
+    if (!arr.length) list.appendChild(el("div", "empty", "Henüz bir şey eklenmedi."));
+    arr.forEach(function (e, i) {
+      var row = el("div", "entry"), what = el("div", "what");
+      what.appendChild(el("div", "", e.n.charAt(0).toLocaleUpperCase("tr-TR") + e.n.slice(1)));
+      var sub = el("div", "", amountText(e));
+      if (e.x) { var ap = el("span", "approx", " · ölçü tahmini"); sub.appendChild(ap); }
+      what.appendChild(sub);
+      var num = el("div", "num"); num.appendChild(document.createTextNode(fmt(e.k) + " kcal"));
+      num.appendChild(el("br")); num.appendChild(el("small", "", fmt(e.p, 1) + " g protein"));
+      var del = el("button", "", "×"); del.type = "button"; del.setAttribute("aria-label", "Sil");
+      del.addEventListener("click", function () { arr.splice(i, 1); if (!arr.length) delete db.days[dayKey]; save(); render(); });
+      row.appendChild(what); row.appendChild(num); row.appendChild(del); list.appendChild(row);
+    });
+    renderFavs(); renderHist();
+  }
+  function renderFavs() {
+    var cnt = {};
+    Object.keys(db.days).forEach(function (k) { db.days[k].forEach(function (e) { var t = e.t.trim(); cnt[t] = (cnt[t] || 0) + 1; }); });
+    var top = Object.keys(cnt).filter(function (t) { return cnt[t] >= 2; }).sort(function (a, b) { return cnt[b] - cnt[a]; }).slice(0, 10);
+    var box = $("favs"); box.textContent = ""; $("favBox").hidden = !top.length;
+    top.forEach(function (t) {
+      var b = el("button", "", t); b.type = "button";
+      b.addEventListener("click", function () { addText(t); });
+      box.appendChild(b);
+    });
+  }
+  function renderHist() {
+    var h = $("hist"); h.textContent = "";
+    var keys = Object.keys(db.days).filter(function (k) { return k !== dayKey && db.days[k].length; }).sort().reverse().slice(0, 14);
+    if (!keys.length) { h.appendChild(el("div", "empty", "Geçmiş günler burada görünecek.")); return; }
+    keys.forEach(function (k) {
+      var s = sum(db.days[k]), r = el("div", "hist");
+      var a = el("span", "", dayName(k)); a.style.textDecoration = "underline"; a.style.cursor = "pointer";
+      a.addEventListener("click", function () { dayKey = k; render(); window.scrollTo(0, 0); });
+      r.appendChild(a); r.appendChild(el("span", "", fmt(s.k) + " kcal · " + fmt(s.p, 1) + " g protein"));
+      h.appendChild(r);
+    });
+  }
+
+  // ---------- Ekleme ----------
+  var pending = [];   // tanımlanmayı bekleyen yemekler
+  function showMsg(text, err) { var m = $("msg"); m.textContent = text; m.className = "msg" + (err ? " err" : ""); }
+  function addText(text) {
+    var parts = parseText(text), added = [], unknown = [];
+    parts.forEach(function (p) {
+      var r = resolveItem(p);
+      if (r.unknown) unknown.push(r); else added = added.concat(r.items);
+    });
+    if (added.length) {
+      if (!db.days[dayKey]) db.days[dayKey] = [];
+      added.forEach(function (e) { e.at = Date.now(); db.days[dayKey].push(e); });
+      if (!save()) showMsg("Kaydedilemedi (telefon hafızası). Sayfa açık kaldıkça görünür.", true);
+    }
+    pending = unknown;
+    var txt = added.length ? "Eklendi: " + added.map(function (e) { return amountText(e) + " " + e.n; }).join(", ") + "." : "";
+    if (unknown.length) {
+      showMsg((txt ? txt + " " : "") + "Bilmediğim: " + unknown.map(function (u) { return "“" + u.unknown + "”"; }).join(", ") + ".", !added.length);
+      openForm(unknown[0]);
+    } else { showMsg(txt); $("newFood").hidden = true; }
+    render();
+    return !unknown.length;
+  }
+  $("add").addEventListener("click", function () {
+    var t = $("q").value.trim(); if (!t) return;
+    addText(t); $("q").value = "";
+  });
+  $("q").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("add").click(); } });
+
+  // ---------- Yeni yemek tanımlama ----------
+  var basis = "unit";
+  document.querySelectorAll("#nfBasis button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      basis = b.dataset.b;
+      document.querySelectorAll("#nfBasis button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    });
+  });
+  function openForm(u) {
+    $("nfTitle").textContent = "“" + u.unknown + "” listemde yok. Bir kez değerlerini girerseniz hatırlarım:";
+    $("nfName").value = u.unknown; $("nfGram").value = ""; $("nfK").value = ""; $("nfP").value = "";
+    var it = parseItem(u.raw);
+    if (it.unit && $("nfUnit").querySelector('option[value="' + it.unit + '"]')) $("nfUnit").value = it.unit;
+    $("newFood").hidden = false;
+    $("nfK").focus();
+  }
+  function num(v) { var n = parseFloat(String(v).replace(",", ".")); return isFinite(n) ? n : NaN; }
+  $("nfCancel").addEventListener("click", function () { $("newFood").hidden = true; pending = []; });
+  $("newFood").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var name = $("nfName").value.trim(), k = num($("nfK").value), p = num($("nfP").value), g = num($("nfGram").value), unit = $("nfUnit").value;
+    if (!name || isNaN(k) || isNaN(p)) { showMsg("Ad, kalori ve protein gerekli.", true); return; }
+    if (basis === "100" && unit !== "g" && !(g > 0)) { showMsg("Değerler 100 g içinse, 1 ölçünün kaç gram olduğunu da yazın.", true); return; }
+    db.custom = db.custom.filter(function (c) { return low(c.name) !== low(name); });
+    db.custom.push({ name: name, unit: unit, g: g > 0 ? g : 0, k: k, p: p, basis: unit === "g" ? "100" : basis });
+    save();
+    var cur = pending.shift();
+    $("newFood").hidden = true;
+    // Bekleyen kalemi şimdi tekrar ekle (yazılan ad farklıysa yeni adla)
+    if (cur) addText(low(cur.unknown) === low(name) ? cur.raw : cur.raw.replace(new RegExp(cur.unknown.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), name));
+    var rest = pending.slice(); pending = [];
+    rest.forEach(function (r) { addText(r.raw); });
+    renderMyFoods();
+  });
+
+  // ---------- Kendi yemeklerim ----------
+  function renderMyFoods() {
+    var box = $("myFoods"); box.textContent = "";
+    if (!db.custom.length) { box.appendChild(el("div", "empty", "Henüz kendi eklediğiniz yemek yok.")); return; }
+    db.custom.forEach(function (c, i) {
+      var r = el("div", "entry"), w = el("div", "what");
+      w.appendChild(el("div", "", c.name));
+      var per = c.unit === "g" ? "100 g" : (c.basis === "100" ? "100 g" : "1 " + (UNIT_NAME[c.unit] || c.unit)) ;
+      w.appendChild(el("div", "", per + ": " + fmt(c.k) + " kcal, " + fmt(c.p, 1) + " g protein" + (c.g && c.unit !== "g" ? " · 1 " + (UNIT_NAME[c.unit] || c.unit) + " = " + fmt(c.g) + " g" : "")));
+      var d = el("button", "", "×"); d.type = "button"; d.setAttribute("aria-label", "Sil");
+      d.addEventListener("click", function () { if (confirm("“" + c.name + "” silinsin mi?")) { db.custom.splice(i, 1); save(); renderMyFoods(); } });
+      r.appendChild(w); r.appendChild(d); box.appendChild(r);
+    });
+  }
+  $("myFoodsBtn").addEventListener("click", function () { var b = $("myFoods"); b.hidden = !b.hidden; if (!b.hidden) renderMyFoods(); });
+
+  // ---------- Yedek ----------
+  function toolMsg(t, err) { var m = $("toolMsg"); m.textContent = t; m.className = "msg" + (err ? " err" : ""); }
+  $("backup").addEventListener("click", function () {
+    var data = JSON.stringify(db), name = "kalori-yedek-" + todayKey + ".json";
+    try {
+      var file = new File([data], name, { type: "application/json" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: "Kalori yedeği" }).then(function () { toolMsg("Yedek paylaşıldı. Dosyalar'a ya da kendinize e-postayla kaydedebilirsiniz."); }, function () {});
+        return;
+      }
+    } catch (e) {}
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([data], { type: "application/json" })); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    toolMsg("Yedek dosyası indirildi.");
+  });
+  $("restoreBtn").addEventListener("click", function () { $("restore").click(); });
+  $("restore").addEventListener("change", function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      try {
+        var o = JSON.parse(rd.result);
+        if (!o || typeof o.days !== "object") throw new Error();
+        if (!confirm("Yedek yüklensin mi? Bu telefondaki mevcut kayıtlar yedektekiyle değiştirilecek.")) return;
+        db = { days: o.days, custom: Array.isArray(o.custom) ? o.custom : [] }; save(); render(); toolMsg("Yedek yüklendi.");
+      } catch (e) { toolMsg("Bu dosya bir kalori yedeği değil.", true); }
+    };
+    rd.readAsText(f);
+    this.value = "";
+  });
+
+  render();
+  // Testler için
+  window.__kalori = { parseText: parseText, resolveItem: resolveItem };
+})();
+</script>
+</body>
+</html>
