@@ -28,6 +28,8 @@ textarea { width:100%; min-height:72px; border:1px solid var(--line); border-rad
 button.main { width:100%; margin-top:8px; border:0; border-radius:12px; padding:12px; font:inherit; font-weight:600; background:var(--acc); color:#fff; }
 button.small { border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:10px; padding:7px 12px; font:inherit; font-size:.9rem; }
 .hint { color:var(--muted); font-size:.85rem; margin:6px 0 0; }
+.live { font-size:.9rem; margin-top:6px; padding:6px 10px; border-radius:10px; background:var(--acc2); }
+.live span { color:var(--muted); }
 .msg { font-size:.9rem; margin-top:8px; }
 .msg.err { color:var(--err); }
 .entry { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--line); }
@@ -76,6 +78,7 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
 
   <section class="card">
     <textarea id="q" placeholder="Ne yediniz? Örn: 2 yumurta, 1 dilim ekmek, 3 yemek kaşığı pilav" aria-label="Yediğiniz"></textarea>
+    <div class="live" id="live" hidden></div>
     <button class="main" id="add" type="button">Ekle</button>
     <div class="msg" id="msg"></div>
 
@@ -134,14 +137,14 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
     <div id="myFoods" hidden style="margin-top:10px"></div>
     <div class="msg" id="toolMsg"></div>
   </section>
-  <p class="ver" id="ver">Sürüm 1</p>
+  <p class="ver" id="ver">Sürüm 2</p>
 </main>
 
 <script src="yemekler.js"></script>
 <script>
 (function () {
   "use strict";
-  var VERSION = "Sürüm 1";
+  var VERSION = "Sürüm 2";
   var $ = function (id) { return document.getElementById(id); };
 
   // Ana ekrandan açılan sayfa eski haliyle kalabiliyor: açılınca sunucudaki sürüme bak, yeniyse yenile.
@@ -394,9 +397,26 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
     render();
     return !unknown.length;
   }
+  // Yazarken küçük ön toplam (henüz kaydedilmez; "Ekle"ye basınca kaydedilir)
+  function preview() {
+    var box = $("live"), t = $("q").value.trim();
+    box.textContent = "";
+    if (!t) { box.hidden = true; return; }
+    var k = 0, p = 0, n = 0, unknown = [];
+    parseText(t).forEach(function (part) {
+      var r = resolveItem(part);
+      if (r.unknown) unknown.push(r.unknown);
+      else r.items.forEach(function (e) { k += e.k; p += e.p; n++; });
+    });
+    if (!n && !unknown.length) { box.hidden = true; return; }
+    if (n) box.appendChild(document.createTextNode("Yazdıklarınız: " + fmt(k) + " kcal · " + fmt(p, 1) + " g protein"));
+    if (unknown.length) box.appendChild(el("span", "", (n ? " · " : "") + "tanımadığım: " + unknown.join(", ")));
+    box.hidden = false;
+  }
+  $("q").addEventListener("input", preview);
   $("add").addEventListener("click", function () {
     var t = $("q").value.trim(); if (!t) return;
-    addText(t); $("q").value = "";
+    addText(t); $("q").value = ""; preview();
   });
   $("q").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("add").click(); } });
 
