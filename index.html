@@ -28,6 +28,7 @@ h1 { font-size:1.15rem; margin:0; }
 .totals b { display:block; font-size:1.3rem; font-weight:650; }
 .totals .kc b { font-size:1.7rem; }
 .totals small { color:var(--muted); }
+.psplit { text-align:center; font-size:.85rem; color:var(--muted); margin-top:8px; padding-top:8px; border-top:1px solid var(--line); }
 textarea { width:100%; min-height:72px; border:1px solid var(--line); border-radius:12px; padding:10px; font:inherit; background:var(--bg); color:var(--fg); resize:vertical; }
 button.main { width:100%; margin-top:8px; border:0; border-radius:12px; padding:12px; font:inherit; font-weight:600; background:var(--acc); color:#fff; }
 button.small { border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:10px; padding:7px 12px; font:inherit; font-size:.9rem; }
@@ -79,11 +80,14 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
     </div>
   </div>
 
-  <section class="card totals" aria-live="polite">
-    <div class="kc"><b id="totK">0</b><small>kcal</small></div>
-    <div><b id="totP">0</b><small>g protein</small></div>
-    <div><b id="totC">0</b><small>g karb.</small></div>
-    <div><b id="totF">0</b><small>g yağ</small></div>
+  <section class="card" aria-live="polite">
+    <div class="totals">
+      <div class="kc"><b id="totK">0</b><small>kcal</small></div>
+      <div><b id="totP">0</b><small>g protein</small></div>
+      <div><b id="totC">0</b><small>g karb.</small></div>
+      <div><b id="totF">0</b><small>g yağ</small></div>
+    </div>
+    <div class="psplit" id="totSplit"></div>
   </section>
 
   <section class="card" id="favBox" hidden>
@@ -125,6 +129,13 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
         <label>Karbonhidrat (g)<input id="nfC" inputmode="decimal"></label>
         <label>Yağ (g)<input id="nfF" inputmode="decimal"></label>
       </div>
+      <label>Protein nereden geliyor?
+        <select id="nfA">
+          <option value="0">Bitkisel (tahıl, baklagil, kuruyemiş...)</option>
+          <option value="100">Hayvansal (et, tavuk, balık, süt, yumurta...)</option>
+          <option value="50">Karışık (ikisi de var)</option>
+        </select>
+      </label>
       <p class="hint">Paketli üründe değerler ambalajın arkasında yazar. Karbonhidrat ve yağı bilmiyorsanız boş bırakabilirsiniz. Bir kez girmeniz yeter, sonra adıyla yazabilirsiniz.</p>
       <div class="row2" style="margin-top:8px">
         <button class="small" type="button" id="nfCancel">Vazgeç</button>
@@ -154,14 +165,14 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
     <div id="myFoods" hidden style="margin-top:10px"></div>
     <div class="msg" id="toolMsg"></div>
   </section>
-  <p class="ver" id="ver">Sürüm 7</p>
+  <p class="ver" id="ver">Sürüm 8</p>
 </main>
 
-<script src="yemekler.js?v=7"></script>
+<script src="yemekler.js?v=8"></script>
 <script>
 (function () {
   "use strict";
-  var VERSION = "Sürüm 7";
+  var VERSION = "Sürüm 8";
   var $ = function (id) { return document.getElementById(id); };
 
   // Ana ekrandan açılan sayfa eski haliyle kalabiliyor: açılınca sunucudaki sürüme bak, yeniyse yenile.
@@ -218,7 +229,7 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
   }
   var FOODS = (window.YEMEKLER || []).map(function (line) {
     var f = line.split(";"), un = parseUnits(f[5]);
-    return { names: f[0].split("|").map(low), k: parseFloat(f[1]), p: parseFloat(f[2]), c: parseFloat(f[3]), f: parseFloat(f[4]), u: un.u, def: un.def };
+    return { names: f[0].split("|").map(low), k: parseFloat(f[1]), p: parseFloat(f[2]), c: parseFloat(f[3]), f: parseFloat(f[4]), u: un.u, def: un.def, a: parseFloat(f[6]) || 0 };
   });
   function customFoods() {
     return db.custom.map(function (c) {
@@ -232,11 +243,11 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
   function customFood(c) {
     var g = c.g > 0 ? c.g : 0, u = {};
     var cc = c.c || 0, cf = c.f || 0;
-    if (c.unit === "g") return { names: [low(c.name)], k: c.k, p: c.p, c: cc, f: cf, u: { g: 1 }, def: "g", custom: true };
+    if (c.unit === "g") return { names: [low(c.name)], k: c.k, p: c.p, c: cc, f: cf, u: { g: 1 }, def: "g", custom: true, a: c.a || 0 };
     // 1 ölçünün gramı bilinmiyorsa iç hesapta 100 g sayılır (sadece o ölçüyle kullanılabilir)
     u[c.unit] = g || 100;
     var sc = c.basis === "100" ? 1 : 100 / (g || 100);
-    return { names: [low(c.name)], k: c.k * sc, p: c.p * sc, c: cc * sc, f: cf * sc, u: u, def: c.unit, custom: true, noGram: !g };
+    return { names: [low(c.name)], k: c.k * sc, p: c.p * sc, c: cc * sc, f: cf * sc, u: u, def: c.unit, custom: true, noGram: !g, a: c.a || 0 };
   }
   // Türkçe ekleri tolere eden arama: "ekmek" → "ekmeğin", "pilav" → "pilavın", "kebap" → "kebabı"
   var reCache = {};
@@ -326,7 +337,7 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
     else { grams = q * (GENERIC[u] || 100); approx = true; }
     if ((u === "g" || u === "ml") && f.noGram) approx = true;
     grams *= mult; q *= mult;
-    return { t: raw, n: f.names[0], q: Math.round(q * 100) / 100, u: u, k: Math.round(f.k * grams / 100), p: r1(f.p * grams / 100), c: r1((f.c || 0) * grams / 100), f: r1((f.f || 0) * grams / 100), x: approx ? 1 : 0 };
+    return { t: raw, n: f.names[0], q: Math.round(q * 100) / 100, u: u, k: Math.round(f.k * grams / 100), p: r1(f.p * grams / 100), c: r1((f.c || 0) * grams / 100), f: r1((f.f || 0) * grams / 100), h: r1(f.p * grams / 100 * (f.a || 0) / 100), x: approx ? 1 : 0 };
   }
 
   // ---------- Günler ----------
@@ -355,22 +366,25 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
   $("dayLabel").addEventListener("click", function () { try { $("dayPick").showPicker(); } catch (e) {} });
 
   function sum(arr) {
-    var k = 0, p = 0, c = 0, f = 0;
-    (arr || []).forEach(function (e) { k += e.k; p += e.p; c += e.c || 0; f += e.f || 0; });
-    return { k: k, p: r1(p), c: r1(c), f: r1(f) };
+    var k = 0, p = 0, c = 0, f = 0, h = 0;
+    (arr || []).forEach(function (e) { k += e.k; p += e.p; c += e.c || 0; f += e.f || 0; h += e.h || 0; });
+    return { k: k, p: r1(p), c: r1(c), f: r1(f), h: r1(h) };
   }
+  // Proteinin hayvansal / bitkisel kısmı
+  function splitText(p, h) { h = Math.min(h || 0, p); return "🥩 " + fmt(h, 1) + " g hayvansal · 🌱 " + fmt(r1(p - h), 1) + " g bitkisel"; }
   function macroText(o) { return fmt(o.p, 1) + " g protein · " + fmt(o.c, 1) + " g karb. · " + fmt(o.f, 1) + " g yağ"; }
   // Sürüm 2'den önce kaydedilenlerde karbonhidrat/yağ yok: yemeğin adından bulup kaloriye oranla doldur
   function migrate() {
     var all = null, changed = false;
     Object.keys(db.days).forEach(function (d) {
       db.days[d].forEach(function (e) {
-        if (e.c !== undefined) return;
+        if (e.c !== undefined && e.h !== undefined) return;
         all = all || customFoods().concat(FOODS);
         var f = null;
         all.forEach(function (x) { if (!f && x.names[0] === e.n) f = x; });
-        var g = f && f.k > 0 ? e.k / f.k * 100 : 0;
-        e.c = f ? r1((f.c || 0) * g / 100) : 0; e.f = f ? r1((f.f || 0) * g / 100) : 0; changed = true;
+        if (e.c === undefined) { var g = f && f.k > 0 ? e.k / f.k * 100 : 0; e.c = f ? r1((f.c || 0) * g / 100) : 0; e.f = f ? r1((f.f || 0) * g / 100) : 0; }
+        if (e.h === undefined) e.h = f ? r1(e.p * (f.a || 0) / 100) : 0;
+        changed = true;
       });
     });
     if (changed) save();
@@ -390,6 +404,7 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
     $("listTitle").textContent = dayKey === todayKey ? "Bugün yedikleriniz" : dayName(dayKey) + " yedikleriniz";
     var arr = db.days[dayKey] || [], s = sum(arr);
     $("totK").textContent = fmt(s.k); $("totP").textContent = fmt(s.p, 1); $("totC").textContent = fmt(s.c, 1); $("totF").textContent = fmt(s.f, 1);
+    $("totSplit").textContent = "Protein: " + splitText(s.p, s.h);
     var list = $("list"); list.textContent = "";
     if (!arr.length) list.appendChild(el("div", "empty", "Henüz bir şey eklenmedi."));
     arr.forEach(function (e, i) {
@@ -400,6 +415,7 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
       what.appendChild(sub);
       var num = el("div", "num"); num.appendChild(document.createTextNode(fmt(e.k) + " kcal"));
       num.appendChild(el("br")); num.appendChild(el("small", "", "P " + fmt(e.p, 1) + " · K " + fmt(e.c || 0, 1) + " · Y " + fmt(e.f || 0, 1)));
+      if (e.p > 0) { num.appendChild(el("br")); num.appendChild(el("small", "", "🥩 " + fmt(Math.min(e.h || 0, e.p), 1) + " · 🌱 " + fmt(r1(e.p - Math.min(e.h || 0, e.p)), 1))); }
       var del = el("button", "", "×"); del.type = "button"; del.setAttribute("aria-label", "Sil");
       del.addEventListener("click", function () { arr.splice(i, 1); if (!arr.length) delete db.days[dayKey]; save(); render(); });
       row.appendChild(what); row.appendChild(num); row.appendChild(del); list.appendChild(row);
@@ -506,7 +522,7 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
   });
   function openForm(u) {
     $("nfTitle").textContent = "“" + u.unknown + "” listemde yok. Bir kez değerlerini girerseniz hatırlarım:";
-    $("nfName").value = u.unknown; $("nfGram").value = ""; $("nfK").value = ""; $("nfP").value = ""; $("nfC").value = ""; $("nfF").value = "";
+    $("nfName").value = u.unknown; $("nfGram").value = ""; $("nfK").value = ""; $("nfP").value = ""; $("nfC").value = ""; $("nfF").value = ""; $("nfA").value = "0";
     var it = parseItem(u.raw);
     if (it.unit && $("nfUnit").querySelector('option[value="' + it.unit + '"]')) $("nfUnit").value = it.unit;
     $("newFood").hidden = false;
@@ -520,7 +536,7 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
     if (!name || isNaN(k) || isNaN(p)) { showMsg("Ad, kalori ve protein gerekli.", true); return; }
     if (basis === "100" && unit !== "g" && !(g > 0)) { showMsg("Değerler 100 g içinse, 1 ölçünün kaç gram olduğunu da yazın.", true); return; }
     db.custom = db.custom.filter(function (c) { return low(c.name) !== low(name); });
-    db.custom.push({ name: name, unit: unit, g: g > 0 ? g : 0, k: k, p: p, c: isNaN(cv) ? 0 : cv, f: isNaN(fv) ? 0 : fv, basis: unit === "g" ? "100" : basis });
+    db.custom.push({ name: name, unit: unit, g: g > 0 ? g : 0, k: k, p: p, c: isNaN(cv) ? 0 : cv, f: isNaN(fv) ? 0 : fv, a: parseFloat($("nfA").value) || 0, basis: unit === "g" ? "100" : basis });
     save();
     var cur = pending.shift();
     $("newFood").hidden = true;
@@ -539,7 +555,7 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
       var r = el("div", "entry"), w = el("div", "what");
       w.appendChild(el("div", "", c.name));
       var per = c.unit === "g" ? "100 g" : (c.basis === "100" ? "100 g" : "1 " + (UNIT_NAME[c.unit] || c.unit)) ;
-      w.appendChild(el("div", "", per + ": " + fmt(c.k) + " kcal, " + fmt(c.p, 1) + " g protein, " + fmt(c.c || 0, 1) + " g karb., " + fmt(c.f || 0, 1) + " g yağ" + (c.g && c.unit !== "g" ? " · 1 " + (UNIT_NAME[c.unit] || c.unit) + " = " + fmt(c.g) + " g" : "")));
+      w.appendChild(el("div", "", per + ": " + fmt(c.k) + " kcal, " + fmt(c.p, 1) + " g protein, " + fmt(c.c || 0, 1) + " g karb., " + fmt(c.f || 0, 1) + " g yağ · protein " + (c.a >= 100 ? "hayvansal" : c.a > 0 ? "karışık" : "bitkisel") + (c.g && c.unit !== "g" ? " · 1 " + (UNIT_NAME[c.unit] || c.unit) + " = " + fmt(c.g) + " g" : "")));
       var d = el("button", "", "×"); d.type = "button"; d.setAttribute("aria-label", "Sil");
       d.addEventListener("click", function () { if (confirm("“" + c.name + "” silinsin mi?")) { db.custom.splice(i, 1); save(); renderMyFoods(); } });
       r.appendChild(w); r.appendChild(d); box.appendChild(r);
