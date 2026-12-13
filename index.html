@@ -154,14 +154,14 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
     <div id="myFoods" hidden style="margin-top:10px"></div>
     <div class="msg" id="toolMsg"></div>
   </section>
-  <p class="ver" id="ver">Sürüm 6</p>
+  <p class="ver" id="ver">Sürüm 7</p>
 </main>
 
-<script src="yemekler.js?v=6"></script>
+<script src="yemekler.js?v=7"></script>
 <script>
 (function () {
   "use strict";
-  var VERSION = "Sürüm 6";
+  var VERSION = "Sürüm 7";
   var $ = function (id) { return document.getElementById(id); };
 
   // Ana ekrandan açılan sayfa eski haliyle kalabiliyor: açılınca sunucudaki sürüme bak, yeniyse yenile.
@@ -205,6 +205,9 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
     kare: "kare", karesi: "kare", şiş: "sis", şişi: "sis", salkım: "salkim", g: "g", gr: "g", gram: "g", gramı: "g",
     kg: "kg", kilo: "kg", ml: "ml", l: "lt", lt: "lt", litre: "lt" };
   var NUMW = { bir: 1, iki: 2, üç: 3, dört: 4, beş: 5, altı: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10 };
+  // Yemeğin yanında kalırsa önemsiz sayılan tarif kelimeleri ("büyük boy yumurta", "ev yapımı yoğurt")
+  var EXTRA = { büyük: 1, küçük: 1, orta: 1, boy: 1, boyutta: 1, ev: 1, yapımı: 1, taze: 1, sıcak: 1, soğuk: 1, sade: 1, bol: 1,
+    dolu: 1, tepeleme: 1, silme: 1, normal: 1, kocaman: 1, ufak: 1, sabah: 1, öğlen: 1, akşam: 1, kahvaltıda: 1, öğle: 1, yemeği: 1, yemeğinde: 1, ara: 1, öğün: 1 };
   var IGNORE = { yedim: 1, içtim: 1, yedik: 1, kadar: 1, biraz: 1, tam: 1, de: 1, da: 1, ile: 1, ve: 1, az: 1 };
 
   // ---------- Yemek listesi ----------
@@ -303,6 +306,9 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
       first = false;
     }
     if (!out.length) return { unknown: it.name || raw, raw: raw };
+    // Tanınmayan kelime kaldıysa ("eti burçak şekeri meyveden bisküvi" → şeker + et + bisküvi gibi) tahmin etme: yeni yemek olarak sor
+    var left = name.trim().split(/\s+/).filter(function (w) { return w.length > 1 && !IGNORE[w] && !EXTRA[w]; });
+    if (left.length) return { unknown: it.name, raw: raw };
     return { items: out };
   }
   function r1(n) { return Math.round(n * 10) / 10; }

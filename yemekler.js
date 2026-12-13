@@ -51,7 +51,7 @@ window.YEMEKLER = [
 "kırmızı biber|kapya biber;31;1;6;0.3;adet=120",
 // --- Ekmek ve tahıl ---
 "ekmek|beyaz ekmek|francala;265;9;51;3.2;dilim=35,adet=250",
-"tam buğday ekmeği|tam buğday ekmek;250;12;43;3.5;dilim=35,adet=250",
+"tam buğday ekmeği|tam buğday ekmek|buğday ekmeği|buğday ekmek;250;12;43;3.5;dilim=35,adet=250",
 "kepekli ekmek;247;13;41;3.4;dilim=35,adet=250",
 "çavdar ekmeği|çavdar ekmek;259;8.5;48;3.3;dilim=35",
 "tost ekmeği;265;8;49;3.5;dilim=25",
