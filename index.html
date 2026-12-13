@@ -46,7 +46,11 @@ button.small { border:1px solid var(--line); background:var(--card); color:var(-
 .entry button { border:0; background:transparent; color:var(--muted); font-size:1.2rem; padding:4px 6px; }
 .approx { color:var(--warn); }
 .chips { display:flex; flex-wrap:wrap; gap:6px; }
-.chips button { border:1px solid var(--line); background:var(--acc2); color:var(--fg); border-radius:999px; padding:6px 12px; font:inherit; font-size:.88rem; }
+.chips button { border:1px solid var(--line); background:var(--acc2); color:var(--fg); border-radius:999px; padding:6px 12px; font:inherit; font-size:.88rem; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+.chips button small { color:var(--muted); }
+.addrow { display:flex; gap:8px; margin-top:8px; }
+.addrow button.main { margin-top:0; flex:1; }
+.addrow .star { border:1px solid var(--line); background:var(--card); color:var(--acc); border-radius:12px; width:52px; font-size:1.3rem; }
 h2 { font-size:.95rem; margin:0 0 8px; color:var(--muted); font-weight:600; }
 .empty { color:var(--muted); font-size:.9rem; }
 .hist { display:flex; justify-content:space-between; padding:7px 0; border-top:1px solid var(--line); font-size:.92rem; }
@@ -82,10 +86,18 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
     <div><b id="totF">0</b><small>g yağ</small></div>
   </section>
 
+  <section class="card" id="favBox" hidden>
+    <h2>Sık yenenler <span style="font-weight:400">(dokun: ekle · basılı tut: sil)</span></h2>
+    <div class="chips" id="favs"></div>
+  </section>
+
   <section class="card">
     <textarea id="q" placeholder="Ne yediniz? Örn: 2 yumurta, 1 dilim ekmek, 3 yemek kaşığı pilav" aria-label="Yediğiniz"></textarea>
     <div class="live" id="live" hidden></div>
-    <button class="main" id="add" type="button">Ekle</button>
+    <div class="addrow">
+      <button class="main" id="add" type="button">Ekle</button>
+      <button class="star" id="favAdd" type="button" aria-label="Sık yenenlere kaydet" title="Sık yenenlere kaydet">☆</button>
+    </div>
     <div class="msg" id="msg"></div>
 
     <form id="newFood" hidden>
@@ -126,11 +138,6 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
     <div id="list"></div>
   </section>
 
-  <section class="card" id="favBox" hidden>
-    <h2>Sık yedikleriniz <span style="font-weight:400">(dokununca eklenir)</span></h2>
-    <div class="chips" id="favs"></div>
-  </section>
-
   <section class="card">
     <h2>Son günler</h2>
     <div id="hist"></div>
@@ -147,14 +154,14 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
     <div id="myFoods" hidden style="margin-top:10px"></div>
     <div class="msg" id="toolMsg"></div>
   </section>
-  <p class="ver" id="ver">Sürüm 5</p>
+  <p class="ver" id="ver">Sürüm 6</p>
 </main>
 
-<script src="yemekler.js?v=5"></script>
+<script src="yemekler.js?v=6"></script>
 <script>
 (function () {
   "use strict";
-  var VERSION = "Sürüm 5";
+  var VERSION = "Sürüm 6";
   var $ = function (id) { return document.getElementById(id); };
 
   // Ana ekrandan açılan sayfa eski haliyle kalabiliyor: açılınca sunucudaki sürüme bak, yeniyse yenile.
@@ -172,6 +179,7 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
   var KEY = "kalori-takip-v1";
   var db = { days: {}, custom: [] };
   try { var raw = localStorage.getItem(KEY); if (raw) { var o = JSON.parse(raw); if (o && o.days) db = o; if (!db.custom) db.custom = []; } } catch (e) {}
+  if (!Array.isArray(db.favs)) db.favs = [];
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { return false; } }
 
   // ---------- Yazı düzenleme ----------
@@ -392,14 +400,26 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
     });
     renderFavs(); renderHist();
   }
+  // Sık yenenler: kullanıcı ☆ ile kaydeder; dokununca o güne eklenir, basılı tutunca silinir
   function renderFavs() {
-    var cnt = {};
-    Object.keys(db.days).forEach(function (k) { db.days[k].forEach(function (e) { var t = e.t.trim(); cnt[t] = (cnt[t] || 0) + 1; }); });
-    var top = Object.keys(cnt).filter(function (t) { return cnt[t] >= 2; }).sort(function (a, b) { return cnt[b] - cnt[a]; }).slice(0, 10);
-    var box = $("favs"); box.textContent = ""; $("favBox").hidden = !top.length;
-    top.forEach(function (t) {
-      var b = el("button", "", t); b.type = "button";
-      b.addEventListener("click", function () { addText(t); });
+    var box = $("favs"); box.textContent = ""; $("favBox").hidden = !db.favs.length;
+    db.favs.forEach(function (t, i) {
+      var b = el("button", "", t + " "), tot = [];
+      parseText(t).forEach(function (p) { var r = resolveItem(p); if (r.items) tot = tot.concat(r.items); });
+      if (tot.length) b.appendChild(el("small", "", fmt(sum(tot).k) + " kcal"));
+      b.type = "button";
+      var timer = null, long = false;
+      function stop() { clearTimeout(timer); timer = null; }
+      b.addEventListener("pointerdown", function () {
+        long = false; stop();
+        timer = setTimeout(function () {
+          long = true; timer = null;
+          if (confirm("“" + t + "” sık yenenlerden çıkarılsın mı?")) { db.favs.splice(i, 1); save(); renderFavs(); }
+        }, 650);
+      });
+      b.addEventListener("pointerup", stop); b.addEventListener("pointerleave", stop); b.addEventListener("pointercancel", stop);
+      b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      b.addEventListener("click", function () { if (long) { long = false; return; } addText(t); });
       box.appendChild(b);
     });
   }
@@ -460,6 +480,13 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
   $("add").addEventListener("click", function () {
     var t = $("q").value.trim(); if (!t) return;
     addText(t); $("q").value = ""; preview();
+  });
+  $("favAdd").addEventListener("click", function () {
+    var t = $("q").value.trim().replace(/\s+/g, " ");
+    if (!t) { showMsg("Önce yemeği yazın, sonra ☆ düğmesine basın."); return; }
+    if (db.favs.some(function (x) { return low(x) === low(t); })) { showMsg("“" + t + "” zaten sık yenenlerde."); return; }
+    db.favs.push(t); save(); renderFavs();
+    showMsg("“" + t + "” sık yenenlere kaydedildi; üstteki kutucuğa dokununca eklenir. Bugüne eklemek için şimdi “Ekle”ye de basın.");
   });
   $("q").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("add").click(); } });
 
@@ -539,7 +566,7 @@ form input, form select { width:100%; border:1px solid var(--line); border-radiu
         var o = JSON.parse(rd.result);
         if (!o || typeof o.days !== "object") throw new Error();
         if (!confirm("Yedek yüklensin mi? Bu telefondaki mevcut kayıtlar yedektekiyle değiştirilecek.")) return;
-        db = { days: o.days, custom: Array.isArray(o.custom) ? o.custom : [] }; migrate(); save(); render(); toolMsg("Yedek yüklendi.");
+        db = { days: o.days, custom: Array.isArray(o.custom) ? o.custom : [], favs: Array.isArray(o.favs) ? o.favs : [] }; migrate(); save(); render(); toolMsg("Yedek yüklendi.");
       } catch (e) { toolMsg("Bu dosya bir kalori yedeği değil.", true); }
     };
     rd.readAsText(f);
