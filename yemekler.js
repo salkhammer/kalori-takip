@@ -6,7 +6,7 @@ window.YEMEKLER = [
 // --- Kahvaltılık ---
 "yumurta|haşlanmış yumurta|haşlama yumurta|rafadan;143;12.6;0.7;9.5;adet=50",
 "yumurta akı|yumurta beyazı;52;11;0.7;0.2;adet=33",
-"sahanda yumurta|yağda yumurta|tavada yumurta;196;13.6;0.8;15;adet=55",
+"sahanda yumurta|yağda yumurta|tavada yumurta;196;13.6;0.8;15;adet=46",
 "omlet;154;10.6;1.6;11.7;porsiyon=120,adet=120",
 "menemen;95;5;5;6;porsiyon=250,kase=250,yk=30",
 "sucuklu yumurta;220;13;1.5;18;porsiyon=200",
